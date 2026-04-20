@@ -1,0 +1,14 @@
+# ============================================================
+# api-gateway 主配置文件
+# ============================================================
+spring:
+  profiles:
+    active: dev
+  application:
+    name: api-gateway
+
+# 公共日志配置
+logging:
+  level:
+    root: info
+    com.mis.gateway: debug

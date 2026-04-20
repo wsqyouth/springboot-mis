@@ -1,0 +1,12 @@
+# ============================================================
+# api-gateway 生产环境配置 (application-prod.yml)
+# Docker部署时 user-server 地址改为容器服务名
+# ============================================================
+server:
+  port: 8888
+
+grpc:
+  user-server:
+    # Docker Compose环境：service name即为hostname，docker内部DNS自动解析
+    address: user-server
+    port: 9090

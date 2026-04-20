@@ -1,0 +1,23 @@
+// ============================================================
+// common-lib 子模块 build.gradle
+// 职责：提供公司公共工具、基础Converter抽象类，供所有子模块依赖
+// 公司同款：mis-lib-common 模块
+// ============================================================
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    // MapStruct——编译期自动生成Converter实现类，公司全模块通用依赖
+    // 原理：编译时扫描@Mapper接口，自动生成XXXConverterImpl.java，注入Spring容器
+    api 'org.mapstruct:mapstruct:1.5.5.Final'
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.5.5.Final'
+
+    // Lombok——@Slf4j、@RequiredArgsConstructor、@Data、@Builder等注解支持
+    // 原理：编译期APT处理器自动生成构造函数、getter/setter、日志字段等样板代码
+    compileOnly 'org.projectlombok:lombok:1.18.32'
+    annotationProcessor 'org.projectlombok:lombok:1.18.32'
+    // Lombok+MapStruct组合：必须将lombok-mapstruct-binding加入annotationProcessor
+    // 否则Lombok生成代码在MapStruct处理之前尚未生成，导致编译失败
+    annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+}

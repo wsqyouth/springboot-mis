@@ -1,0 +1,43 @@
+# ============================================================
+# user-server 主配置文件
+# 说明：
+#   1. spring.profiles.active 激活具体环境配置
+#   2. 通用配置写在此文件，环境差异配置写在 application-{env}.yml
+#   3. 对应公司生产：多环境配置中心，业务开关/RPC地址全部由配置驱动，无硬编码
+# ============================================================
+spring:
+  profiles:
+    active: dev  # 默认激活 dev 环境，生产部署通过JVM参数覆盖：-Dspring.profiles.active=prod
+
+  application:
+    name: user-server
+
+  # ============================================================
+  # MyBatis + H2 内存数据库配置
+  # 说明：
+  #   spring.sql.init.schema-locations：应用启动时自动执行指定SQL文件创建表结构
+  #   H2 内存数据库特性：每次应用启动重新初始化，应用关闭数据销毁，适合学习/测试
+  # ============================================================
+  sql:
+    init:
+      schema-locations: classpath:schema.sql
+      mode: always
+
+mybatis:
+  # 开启驼峰命名映射：数据库字段 user_name → Java字段 userName 自动映射
+  # 公司原生配置：MyBatis数据库字段下划线→Java字段驼峰自动转换
+  configuration:
+    map-underscore-to-camel-case: true
+  # Mapper XML文件路径（本项目使用注解式SQL，无需XML，保留配置作为规范参考）
+  mapper-locations: classpath:mapper/*.xml
+
+# ============================================================
+# 日志配置
+# 说明：
+#   公司原生日志规范：root=info，具体业务包=debug
+#   等同于Go项目中 zap 的 Info/Debug 级别配置
+# ============================================================
+logging:
+  level:
+    root: info
+    com.mis.svc.user: debug

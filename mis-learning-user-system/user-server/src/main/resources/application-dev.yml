@@ -1,0 +1,42 @@
+# ============================================================
+# user-server 开发环境配置 (application-dev.yml)
+# 激活方式：-Dspring.profiles.active=dev（默认）
+# 说明：
+#   dev环境配置：本地开发调试用，H2内存库，gRPC端口9090
+#   对应公司生产：dev环境各服务本地拉起，RPC地址为localhost
+# ============================================================
+
+# ============================================================
+# Spring数据源配置（H2内存数据库）
+# url: jdbc:h2:mem:userdb — 使用名为userdb的内存数据库
+# DB_CLOSE_DELAY=-1 — 应用存活期间保持数据库不关闭
+# ============================================================
+spring:
+  datasource:
+    url: jdbc:h2:mem:userdb;DB_CLOSE_DELAY=-1;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  # H2控制台配置（开发环境开启，可通过浏览器查看内存库数据）
+  # 访问地址：http://localhost:8080/h2-console
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# ============================================================
+# HTTP服务端口（健康检查、H2控制台使用）
+# 说明：user-server 核心是gRPC服务，HTTP端口仅用于辅助功能
+# ============================================================
+server:
+  port: 8080
+
+# ============================================================
+# gRPC服务器端口配置
+# grpc.server.port：grpc-spring-boot-starter读取此配置，启动gRPC服务器
+# 说明：gRPC服务端监听此端口，api-gateway的BlockingStub连接此端口发起RPC调用
+# 对应公司生产：每个gRPC服务有独立端口，写入服务调用方的配置文件中（硬编码服务发现）
+# ============================================================
+grpc:
+  server:
+    port: 9090

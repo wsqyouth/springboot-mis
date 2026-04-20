@@ -1,0 +1,38 @@
+# ============================================================
+# api-gateway Dockerfile
+# 同 user-server，多阶段构建减小镜像体积
+# ============================================================
+
+FROM gradle:8.7-jdk17 AS builder
+
+WORKDIR /app
+
+COPY build.gradle settings.gradle ./
+COPY gradle ./gradle
+COPY api-definitions/build.gradle ./api-definitions/
+COPY common-lib/build.gradle ./common-lib/
+COPY user-server/build.gradle ./user-server/
+COPY api-gateway/build.gradle ./api-gateway/
+
+RUN gradle dependencies --no-daemon || true
+
+COPY . .
+
+RUN gradle :api-gateway:bootJar --no-daemon -x test -x spotlessCheck
+
+# ============================================================
+FROM eclipse-temurin:17-jre-alpine
+
+WORKDIR /app
+
+COPY --from=builder /app/api-gateway/build/libs/api-gateway-*.jar app.jar
+
+# 暴露HTTP端口（对外REST接口）
+EXPOSE 8888
+
+ENTRYPOINT ["java", \
+            "-Dspring.profiles.active=prod", \
+            "-Xms256m", \
+            "-Xmx512m", \
+            "-jar", \
+            "app.jar"]

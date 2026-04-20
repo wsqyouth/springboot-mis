@@ -1,0 +1,87 @@
+// ============================================================
+// 根 build.gradle — 公司原生多模块Gradle构建配置完全复刻版
+// 说明：
+//   1. plugins块：声明全局插件，apply false代表插件不在根项目直接应用，由子模块按需apply
+//   2. allprojects：所有子模块共享的仓库配置
+//   3. subprojects：全部子模块共享的通用依赖、编译配置
+//   4. spotless：公司标准代码格式化配置，完全复刻公司原生spotless规范
+//   5. spotbugs：公司标准静态代码质量检查，对标公司build.gradle
+// ============================================================
+plugins {
+    // Spring Boot插件——负责可执行fat-jar打包、SpringBoot版本管理
+    // apply false：根项目不apply，由有main方法的子模块(user-server/api-gateway)单独apply
+    id 'org.springframework.boot' version '3.2.5' apply false
+
+    // Spring依赖版本管理插件——统一管理Spring生态全部依赖版本，避免版本冲突
+    // apply false：配合io.spring.dependency-management在子模块按需启用
+    id 'io.spring.dependency-management' version '1.1.4' apply false
+
+    // Google Protobuf编译插件——扫描.proto文件，调用protoc编译器生成Java PB代码
+    // apply false：只在api-definitions模块apply
+    id 'com.google.protobuf' version '0.9.4' apply false
+
+    // Spotless代码格式化——公司原生代码风格统一检查工具，对标公司build.gradle spotless配置
+    id 'com.diffplug.spotless' version '6.25.0' apply false
+
+    // SpotBugs静态代码分析——公司原生代码质量检查，对标公司build.gradle spotbugs配置
+    id 'com.github.spotbugs' version '6.0.9' apply false
+}
+
+// ============================================================
+// 所有模块（含根项目）共享仓库配置
+// 公司标准：Maven Central + Google Maven
+// ============================================================
+allprojects {
+    repositories {
+        mavenCentral()
+        google()
+    }
+}
+
+// ============================================================
+// 所有子模块共享配置
+// 公司原生：Java17编译、UTF-8编码、Lombok注解处理器、通用测试依赖
+// ============================================================
+subprojects {
+    apply plugin: 'java'
+
+    // 公司标准：Java 17
+    java {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // 公司标准：UTF-8编码，对标公司compileJava配置
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    // ============================================================
+    // 公司标准代码格式化配置（spotless）
+    // 说明：CI流水线会执行spotlessCheck检查代码格式，不合规则构建失败
+    //      本地开发执行 ./gradlew spotlessApply 自动修复格式
+    // ============================================================
+    apply plugin: 'com.diffplug.spotless'
+    spotless {
+        java {
+            // Google Java Format：公司强制代码风格，自动格式化括号、换行、缩进
+            googleJavaFormat('1.17.0')
+            // 移除未使用的import，公司原生规范
+            removeUnusedImports()
+            // 去除尾部空白
+            trimTrailingWhitespace()
+            // 文件末尾换行
+            endWithNewline()
+        }
+    }
+
+    // 通用测试依赖
+    dependencies {
+        testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    test {
+        useJUnitPlatform()
+    }
+}

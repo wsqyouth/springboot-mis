@@ -1,0 +1,27 @@
+# ============================================================
+# user-server 测试环境配置 (application-test.yml)
+# 激活方式：-Dspring.profiles.active=test
+# 说明：
+#   test环境：CI流水线集成测试使用，与dev差异主要在日志级别和可能的端口差异
+# ============================================================
+spring:
+  datasource:
+    url: jdbc:h2:mem:userdb_test;DB_CLOSE_DELAY=-1;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: false
+
+server:
+  port: 8081
+
+grpc:
+  server:
+    port: 9091
+
+logging:
+  level:
+    root: warn
+    com.mis.svc.user: info

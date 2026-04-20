@@ -1,0 +1,101 @@
+// ============================================================
+// user-server 子模块 build.gradle
+// 职责：内部gRPC业务服务，完全复刻公司TodoServer/AccountServer构建配置
+// 说明：
+//   1. 应用SpringBoot插件：生成可执行fat-jar，内嵌Tomcat（HTTP健康检查用）
+//   2. 依赖 api-definitions 生成的PB代码：通过project(':api-definitions')引入
+//   3. grpc-spring-boot-starter：公司核心框架——自动装配gRPC服务端、路由注册
+//   4. H2 + MyBatis：内存数据库持久层，无需外部数据库
+//   5. MapStruct + Lombok：编译期代码生成，公司原生组合
+// ============================================================
+plugins {
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+    id 'java'
+}
+
+// ============================================================
+// Spring依赖版本管理——统一管理Spring生态依赖版本，不在各个dependency写版本号
+// 公司原生：所有SpringBoot子模块都应用此插件
+// ============================================================
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.boot:spring-boot-dependencies:3.2.5"
+    }
+}
+
+dependencies {
+    // ============================================================
+    // 公司核心：api-definitions 生成的 PB + gRPC Stub 代码
+    // 说明：通过Gradle项目依赖引入，对标公司生产中通过deps.json拉取的mis-api-definitions
+    //      用法：UserServiceImplBase（服务端基类）、RegisterUserParams等PB对象
+    // ============================================================
+    implementation project(':api-definitions')
+
+    // ============================================================
+    // 公司核心：common-lib 公共工具库
+    // ============================================================
+    implementation project(':common-lib')
+
+    // ============================================================
+    // grpc-spring-boot-starter — 公司同款gRPC自动装配框架
+    // 说明：
+    //   1. 自动扫描 @GrpcService 注解，将gRPC服务注册到gRPC服务器
+    //   2. 自动创建gRPC ServerInterceptor链
+    //   3. 自动从 application.yml 读取 grpc.server.port 启动gRPC服务器
+    //   4. 无需手动编写 ServerBuilder.forPort(...).addService(...).build().start()
+    // ============================================================
+    implementation 'net.devh:grpc-server-spring-boot-starter:2.15.0.RELEASE'
+
+    // ============================================================
+    // gRPC Netty传输层 — gRPC底层使用Netty作为网络传输框架
+    // ============================================================
+    implementation 'io.grpc:grpc-netty-shaded:1.62.2'
+
+    // ============================================================
+    // Spring Boot Web — 内嵌Tomcat，提供HTTP健康检查端点
+    // 说明：user-server 作为纯gRPC服务，HTTP端口仅用于健康检查（/actuator/health）
+    //       如果公司是Envoy架构，这里可以去掉web依赖，改为只保留gRPC
+    // ============================================================
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+
+    // ============================================================
+    // MyBatis + H2 — 公司替代方案：内存数据库持久层
+    // spring-boot-starter-jdbc：自动装配H2 DataSource、JdbcTemplate
+    // mybatis-spring-boot-starter：自动扫描@Mapper接口，注入SqlSessionFactory
+    // h2：内存数据库，应用启动时自动初始化，关闭即销毁，无需安装任何外部DB
+    // ============================================================
+    implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.3'
+    runtimeOnly 'com.h2database:h2'
+
+    // ============================================================
+    // Lombok — 编译期注解处理器
+    // @Slf4j：自动生成 private static final Logger log = LoggerFactory.getLogger(...)
+    // @RequiredArgsConstructor：自动生成包含final字段的构造函数，配合Spring构造器注入
+    // @Data/@Builder：Entity类自动生成getter/setter/toString/builder
+    // ============================================================
+    compileOnly 'org.projectlombok:lombok:1.18.32'
+    annotationProcessor 'org.projectlombok:lombok:1.18.32'
+
+    // ============================================================
+    // MapStruct — 编译期Converter实现类生成
+    // 原理：扫描@Mapper接口，在编译期生成XXXConverterImpl.java
+    //       生成的实现类自动注册为Spring Bean
+    // Lombok+MapStruct顺序约束：lombok-mapstruct-binding确保Lombok先于MapStruct处理
+    // ============================================================
+    implementation 'org.mapstruct:mapstruct:1.5.5.Final'
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.5.5.Final'
+    annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+
+    // 测试依赖
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+// ============================================================
+// SpringBoot打包配置
+// 说明：生成可执行fat-jar，包含所有依赖，可直接java -jar运行
+//       对标公司Docker镜像构建时的jar包
+// ============================================================
+springBoot {
+    mainClass = 'com.mis.svc.user.UserSvcApplication'
+}

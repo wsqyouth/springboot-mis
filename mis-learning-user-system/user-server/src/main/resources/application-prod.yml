@@ -1,0 +1,30 @@
+# ============================================================
+# user-server 生产环境配置 (application-prod.yml)
+# 激活方式：-Dspring.profiles.active=prod
+# 说明：
+#   prod环境：Docker容器部署时使用，关闭H2 Console，调整日志级别
+#   公司对应：生产环境配置由K8s ConfigMap或Vault注入，此处为学习项目简化版
+# ============================================================
+spring:
+  datasource:
+    # 生产环境保持H2内存库（学习项目），生产真实项目替换为MySQL/PostgreSQL
+    url: jdbc:h2:mem:userdb_prod;DB_CLOSE_DELAY=-1;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      # 生产环境禁止开启H2 Console，安全规范
+      enabled: false
+
+server:
+  port: 8080
+
+grpc:
+  server:
+    port: 9090
+
+logging:
+  level:
+    root: warn
+    com.mis.svc.user: info

@@ -1,0 +1,69 @@
+// ============================================================
+// api-definitions 子模块 build.gradle
+// 职责：
+//   1. 调用 protoc 编译 proto/ 下的 .proto 文件
+//   2. 生成 Java PB 代码输出到 build/generated/source/proto/main/java/
+//   3. 生成 gRPC Stub 代码输出到 build/generated/source/proto/main/grpc/
+//   4. 将生成代码打包成 JAR，供 user-server / api-gateway 依赖引入
+// ============================================================
+plugins {
+    // Google Protobuf插件：扫描proto文件，调用protoc生成Java代码
+    // 原理：读取sourceSets中proto路径，自动执行protoc命令并将生成代码加入编译路径
+    id 'com.google.protobuf'
+    id 'java-library'
+}
+
+// ============================================================
+// 依赖声明
+// ============================================================
+dependencies {
+    // Protobuf Java运行时——生成的PB类依赖此运行时，提供Message接口、Builder等基础类
+    api 'com.google.protobuf:protobuf-java:3.25.3'
+
+    // gRPC Stub运行时——生成的 BlockingStub / ImplBase 等类依赖此库
+    api 'io.grpc:grpc-stub:1.62.2'
+    // gRPC Protobuf集成——将protobuf序列化与gRPC传输层连接
+    api 'io.grpc:grpc-protobuf:1.62.2'
+
+    // Jakarta注解——gRPC生成代码使用@Generated注解，需要此依赖（Java9+模块化后需手动引入）
+    compileOnly 'jakarta.annotation:jakarta.annotation-api:2.1.1'
+}
+
+// ============================================================
+// Protobuf编译配置
+// 说明：
+//   protoc：指定protoc编译器版本，Gradle自动下载，无需本地安装
+//   plugins.grpc：使用 protoc-gen-grpc-java 插件生成gRPC Stub代码
+//   generateProtoTasks：对所有proto编译任务启用grpc插件
+// ============================================================
+protobuf {
+    protoc {
+        // protoc编译器版本，Gradle自动从Maven Central下载
+        artifact = 'com.google.protobuf:protoc:3.25.3'
+    }
+    plugins {
+        // 声明grpc插件——用于生成 UserServiceGrpc.java（含ImplBase、BlockingStub等）
+        grpc {
+            artifact = 'io.grpc:protoc-gen-grpc-java:1.62.2'
+        }
+    }
+    // 对所有proto编译任务都启用grpc插件
+    generateProtoTasks {
+        all()*.plugins {
+            grpc {}
+        }
+    }
+}
+
+// ============================================================
+// 将protobuf生成的代码路径加入Java源码集
+// 说明：Gradle protobuf插件会将生成代码放到以下路径，需显式声明才能参与编译
+// ============================================================
+sourceSets {
+    main {
+        java {
+            srcDirs 'build/generated/source/proto/main/grpc'
+            srcDirs 'build/generated/source/proto/main/java'
+        }
+    }
+}

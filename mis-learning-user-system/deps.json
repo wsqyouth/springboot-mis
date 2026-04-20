@@ -1,0 +1,11 @@
+{
+  "deps": {
+    "api-definitions": {
+      "com.mis.api:mis-api-java": "api-definitions/out/java"
+    },
+    "common-lib": {
+      "com.mis.common:mis-lib-common": "common-lib"
+    }
+  },
+  "_comment": "公司原生deps.json多模块本地依赖声明文件——完全1:1对标公司生产deps.json设计思想。原理：公司自研Gradle脚本读取此文件，CI机器上若本地不存在依赖仓库，则自动git clone拉取对应模块代码，再编译打包。本学习项目中用Gradle本地项目依赖模拟同等效果，无需git clone。"
+}

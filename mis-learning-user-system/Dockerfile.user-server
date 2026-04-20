@@ -1,0 +1,62 @@
+# ============================================================
+# user-server Dockerfile
+# 说明：
+#   1. 使用多阶段构建（multi-stage build）减小最终镜像体积
+#   2. builder阶段：包含JDK和Gradle构建工具，编译打包
+#   3. runtime阶段：只包含JRE运行时，不含构建工具，镜像更小
+#   4. 对标公司Docker容器化部署规范
+# ============================================================
+
+# ============================================================
+# 阶段1：builder — 编译打包阶段
+# 使用Gradle官方镜像，包含JDK17和Gradle
+# ============================================================
+FROM gradle:8.7-jdk17 AS builder
+
+WORKDIR /app
+
+# 先只复制Gradle构建文件，利用Docker层缓存
+# 说明：只要build.gradle不变，依赖下载层可复用，加速后续构建
+COPY build.gradle settings.gradle ./
+COPY gradle ./gradle
+COPY api-definitions/build.gradle ./api-definitions/
+COPY common-lib/build.gradle ./common-lib/
+COPY user-server/build.gradle ./user-server/
+COPY api-gateway/build.gradle ./api-gateway/
+
+# 预下载依赖（利用Docker层缓存，依赖不变时跳过下载）
+RUN gradle dependencies --no-daemon || true
+
+# 复制全部源码
+COPY . .
+
+# 编译打包user-server
+# --no-daemon：CI环境不启动Gradle守护进程，节省内存
+# -x spotlessCheck：跳过代码格式检查（CI前置检查过了就行）
+RUN gradle :user-server:bootJar --no-daemon -x test -x spotlessCheck
+
+# ============================================================
+# 阶段2：runtime — 运行阶段
+# 只包含JRE（Java运行时），不含构建工具，镜像体积更小
+# ============================================================
+FROM eclipse-temurin:17-jre-alpine
+
+WORKDIR /app
+
+# 从builder阶段复制编译好的fat-jar
+COPY --from=builder /app/user-server/build/libs/user-server-*.jar app.jar
+
+# 暴露端口
+# 8080：HTTP健康检查端口
+# 9090：gRPC服务端口（api-gateway通过此端口发起RPC调用）
+EXPOSE 8080 9090
+
+# 启动命令
+# -Dspring.profiles.active=prod：激活生产环境配置
+# -Xms256m -Xmx512m：JVM内存配置（学习项目，生产按需调整）
+ENTRYPOINT ["java", \
+            "-Dspring.profiles.active=prod", \
+            "-Xms256m", \
+            "-Xmx512m", \
+            "-jar", \
+            "app.jar"]

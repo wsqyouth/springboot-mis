@@ -1,0 +1,15 @@
+// ============================================================
+// 公司原生多模块Gradle设置文件
+// 1:1对标公司settings.gradle多模块声明结构
+// 子模块说明：
+//   api-definitions - Proto协议定义模块（公司api-definitions大仓同款）
+//   common-lib      - 公共工具库（公司common-lib同款）
+//   user-server     - 内部gRPC业务服务模块（完全复刻TodoServer目录规范）
+//   api-gateway     - 对外REST网关模块（接收HTTP请求→调用下游gRPC Stub）
+// ============================================================
+rootProject.name = 'mis-learning-user-system'
+
+include 'api-definitions'
+include 'common-lib'
+include 'user-server'
+include 'api-gateway'

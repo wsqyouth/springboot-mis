@@ -1,0 +1,79 @@
+# ============================================================
+# docker-compose.yml — 多服务容器编排
+# 说明：
+#   一条命令拉起整套微服务架构：api-gateway + user-server
+#   完全对标公司Docker本地开发联调环境
+#
+# 启动命令：
+#   docker-compose up --build
+#
+# 停止命令：
+#   docker-compose down
+# ============================================================
+version: '3.8'
+
+services:
+
+  # ============================================================
+  # user-server — 内部gRPC业务服务
+  # 说明：
+  #   1. 先于api-gateway启动（depends_on）
+  #   2. 只暴露gRPC端口9090给内部网络（不对外暴露，安全规范）
+  #   3. HTTP端口8080仅用于健康检查
+  # ============================================================
+  user-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.user-server
+    container_name: mis-user-server
+    # 环境变量覆盖yml配置（生产可通过K8s ConfigMap注入）
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+    ports:
+      # 宿主机8080→容器8080（HTTP健康检查，可选）
+      - "8080:8080"
+      # 宿主机9090→容器9090（gRPC端口，api-gateway通过内部网络访问，此处仅供调试）
+      - "9090:9090"
+    networks:
+      - mis-network
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -q -O- http://localhost:8080/actuator/health || exit 1" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ============================================================
+  # api-gateway — 对外REST HTTP网关
+  # 说明：
+  #   1. depends_on user-server：等待user-server启动后再启动
+  #   2. 通过内部网络访问user-server：host=user-server, port=9090
+  #      Docker Compose自动为同网络的服务提供DNS解析（service name即hostname）
+  #   3. 对外暴露8888端口，curl/Postman通过此端口访问
+  # ============================================================
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.api-gateway
+    container_name: mis-api-gateway
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+    ports:
+      # 对外暴露REST接口：宿主机8888→容器8888
+      - "8888:8888"
+    depends_on:
+      user-server:
+        condition: service_started
+    networks:
+      - mis-network
+
+# ============================================================
+# 内部网络：mis-network
+# 说明：
+#   api-gateway 通过服务名 user-server 访问下游gRPC服务
+#   Docker Compose内部DNS自动将 user-server 解析为对应容器IP
+#   对标公司生产：K8s Service DNS解析，完全一致的服务名访问模式
+# ============================================================
+networks:
+  mis-network:
+    driver: bridge

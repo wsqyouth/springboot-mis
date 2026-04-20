@@ -1,0 +1,73 @@
+// ============================================================
+// api-gateway 子模块 build.gradle
+// 职责：对外REST HTTP网关，接收curl/Postman请求，转为下游gRPC调用，返回JSON响应
+// 说明：
+//   本模块模拟公司生产架构中Istio Envoy的HTTP↔gRPC网关层角色
+//   区别在于：公司生产用Envoy独立进程做协议转换，本学习项目用Spring MVC自己写网关
+//   目的：通过自己手写网关，深刻理解整条HTTP→gRPC→gRPC响应→HTTP的链路流转
+// ============================================================
+plugins {
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+    id 'java'
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.boot:spring-boot-dependencies:3.2.5"
+    }
+}
+
+dependencies {
+    // ============================================================
+    // api-definitions 生成的 PB + gRPC Stub 代码
+    // 说明：api-gateway 需要 UserServiceBlockingStub 发起RPC调用
+    //       以及 RegisterUserParams 等PB对象封装下游请求
+    // ============================================================
+    implementation project(':api-definitions')
+
+    // ============================================================
+    // common-lib 公共工具库
+    // ============================================================
+    implementation project(':common-lib')
+
+    // ============================================================
+    // Spring Boot Web — 核心依赖，内嵌Tomcat，提供@RestController处理HTTP请求
+    // 说明：api-gateway 是REST服务入口，必须引入spring-boot-starter-web
+    //       这和 user-server（纯gRPC服务）的依赖结构有所不同
+    // ============================================================
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+
+    // ============================================================
+    // grpc-client-spring-boot-starter — gRPC客户端自动装配
+    // 说明：
+    //   提供 @GrpcClient 注解和 ManagedChannel 自动管理
+    //   本项目使用手动配置 GrpcClientConfig.java 的方式（对标公司原生BlockingStub注入写法）
+    //   因此实际上只需要grpc核心库，不强依赖client-starter
+    // ============================================================
+    implementation 'io.grpc:grpc-netty-shaded:1.62.2'
+    implementation 'io.grpc:grpc-stub:1.62.2'
+    implementation 'io.grpc:grpc-protobuf:1.62.2'
+
+    // Jakarta注解（gRPC生成代码需要）
+    implementation 'jakarta.annotation:jakarta.annotation-api:2.1.1'
+
+    // ============================================================
+    // Lombok
+    // ============================================================
+    compileOnly 'org.projectlombok:lombok:1.18.32'
+    annotationProcessor 'org.projectlombok:lombok:1.18.32'
+
+    // ============================================================
+    // MapStruct — 网关Converter：REST DTO ↔ PB 对象转换
+    // ============================================================
+    implementation 'org.mapstruct:mapstruct:1.5.5.Final'
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.5.5.Final'
+    annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+springBoot {
+    mainClass = 'com.mis.gateway.GatewayApplication'
+}

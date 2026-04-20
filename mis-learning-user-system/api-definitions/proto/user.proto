@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+// ============================================================
+// 公司原生Proto协议定义规范
+// 包路径：com.mis.api.user.v1 — 公司域名反向包命名规范
+// 说明：
+//   1. 业务服务(user-server)只写gRPC逻辑，感知不到HTTP/REST
+//   2. 如果是公司生产架构（Envoy模式），可在此加 google.api.http 注解
+//      让 protoc-gen-openapiv2 生成 openapi.yaml 供Envoy转码用
+//   3. 本学习项目用api-gateway模块模拟Envoy做HTTP↔gRPC转发
+//      所以此Proto文件不加 google.api.http 注解（无需生成openapi.yaml）
+// ============================================================
+
+package com.mis.api.user.v1;
+
+// 公司标准ProtoJava生成配置
+// java_multiple_files = true：每个message/service单独生成独立Java类文件
+//   → RegisterUserParams.java、RegisterUserResult.java等各自独立，而非内部类
+// java_package：生成Java类的包名，对应Maven/Gradle依赖引用路径
+// java_outer_classname：外层wrapper类名（仅当java_multiple_files=false时作为容器类）
+option java_multiple_files = true;
+option java_package = "com.mis.api.user.v1";
+option java_outer_classname = "UserServiceProto";
+
+// ============================================================
+// UserService gRPC服务定义（公司原生服务定义风格）
+// 说明：
+//   protoc编译后自动生成 UserServiceGrpc.java，内含：
+//   - UserServiceImplBase：服务端继承的抽象基类（user-server使用）
+//   - UserServiceBlockingStub：同步阻塞客户端（api-gateway注入使用）
+//   - UserServiceFutureStub：异步Future客户端
+//   - UserServiceStub：异步StreamObserver客户端
+// ============================================================
+service UserService {
+  // 用户注册 — RegisterUserParams → RegisterUserResult
+  rpc RegisterUser (RegisterUserParams) returns (RegisterUserResult);
+  // 用户登录 — LoginUserParams → LoginUserResult
+  rpc LoginUser (LoginUserParams) returns (LoginUserResult);
+  // 单用户详情查询 — GetUserInfoParams → GetUserInfoResult
+  rpc GetUserInfo (GetUserInfoParams) returns (GetUserInfoResult);
+  // 用户列表分页查询 — ListUsersParams → ListUsersResult
+  rpc ListUsers (ListUsersParams) returns (ListUsersResult);
+  // 用户删除 — DeleteUserParams → DeleteUserResult
+  rpc DeleteUser (DeleteUserParams) returns (DeleteUserResult);
+}
+
+// ============================================================
+// 注册请求参数（公司Params命名规范：请求对象统一以Params结尾）
+// ============================================================
+message RegisterUserParams {
+  string username = 1;
+  string email    = 2;
+  string password = 3;
+}
+
+// 注册响应结果（公司Result命名规范：响应对象统一以Result结尾）
+message RegisterUserResult {
+  int64 userId = 1;
+}
+
+// ============================================================
+// 登录请求参数
+// ============================================================
+message LoginUserParams {
+  string email    = 1;
+  string password = 2;
+}
+
+// 登录响应结果
+message LoginUserResult {
+  int64  userId   = 1;
+  string username = 2;
+}
+
+// ============================================================
+// 单用户详情查询请求
+// ============================================================
+message GetUserInfoParams {
+  int64 userId = 1;
+}
+
+// 单用户详情查询响应
+message GetUserInfoResult {
+  int64  userId   = 1;
+  string username = 2;
+  string email    = 3;
+}
+
+// ============================================================
+// 用户列表分页查询请求（带分页，对标公司分页逻辑）
+// ============================================================
+message ListUsersParams {
+  int32 pageNum  = 1;
+  int32 pageSize = 2;
+}
+
+// 用户列表分页查询响应
+message ListUsersResult {
+  repeated UserInfoItem     users      = 1;
+  PaginationResponse        pagination = 2;
+}
+
+// ============================================================
+// 用户删除请求
+// ============================================================
+message DeleteUserParams {
+  int64 userId = 1;
+}
+
+// 用户删除响应
+message DeleteUserResult {
+  bool success = 1;
+}
+
+// ============================================================
+// 用户列表单项（ListUsersResult中repeated使用）
+// ============================================================
+message UserInfoItem {
+  int64  userId   = 1;
+  string username = 2;
+  string email    = 3;
+}
+
+// ============================================================
+// 分页响应结构体（公司标准分页模型，被ListUsersResult引用）
+// ============================================================
+message PaginationResponse {
+  int32 total    = 1;
+  int32 pageNum  = 2;
+  int32 pageSize = 3;
+}
